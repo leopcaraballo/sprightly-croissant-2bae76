@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sitio estático completo + Deploy — Clase</title>
+<meta name="description" content="Clase: integración final de un sitio estático y su publicación en GitHub Pages o Netlify.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230B1220'/%3E%3Cpath d='M25 55 L45 75 L78 30' stroke='%232FBF8F' stroke-width='10' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0B1220;
+    --panel:#121B2E;
+    --panel-2:#17223A;
+    --paper:#E9EDF4;
+    --muted:#8996AD;
+    --green:#2FBF8F;
+    --amber:#F5A623;
+    --violet:#A79AFF;
+    --red:#EF6B63;
+    --line:rgba(233,237,244,0.09);
+    --mono:'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+    --sans:'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --maxw:920px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto;} }
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:var(--sans);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--violet);}
+  a:focus-visible, button:focus-visible, input:focus-visible{
+    outline:2px solid var(--green);
+    outline-offset:3px;
+    border-radius:4px;
+  }
+  ::selection{ background:var(--green); color:var(--ink); }
+
+  .wrap{ max-width:var(--maxw); margin:0 auto; padding:0 24px; }
+
+  /* ---------- top nav ---------- */
+  .toc{
+    position:sticky; top:0; z-index:50;
+    background:rgba(11,18,32,0.86);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .toc-inner{
+    max-width:var(--maxw); margin:0 auto; padding:0 24px;
+    display:flex; gap:2px; overflow-x:auto;
+    scrollbar-width:none;
+  }
+  .toc-inner::-webkit-scrollbar{ display:none; }
+  .toc a{
+    display:block; white-space:nowrap;
+    padding:14px 12px; font-size:0.78rem; font-weight:500;
+    letter-spacing:0.02em; color:var(--muted); text-decoration:none;
+    border-bottom:2px solid transparent;
+  }
+  .toc a.active{ color:var(--paper); border-bottom-color:var(--green); }
+
+  /* ---------- hero ---------- */
+  .hero{ padding:72px 0 56px; }
+  .eyebrow{
+    font-family:var(--mono); font-size:0.78rem; color:var(--green);
+    letter-spacing:0.12em; text-transform:uppercase; margin:0 0 18px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .eyebrow::before{
+    content:''; width:8px; height:8px; border-radius:50%;
+    background:var(--green); box-shadow:0 0 0 4px rgba(47,191,143,0.18);
+  }
+  h1{
+    font-family:var(--mono); font-weight:600; font-size:clamp(2rem, 5vw, 3.1rem);
+    line-height:1.08; margin:0 0 20px; letter-spacing:-0.01em;
+  }
+  h1 .dim{ color:var(--muted); }
+  .lede{ font-size:1.1rem; color:var(--muted); max-width:60ch; margin:0 0 40px; }
+
+  /* ---------- terminal signature element ---------- */
+  .term{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    overflow:hidden; box-shadow:0 30px 60px -30px rgba(0,0,0,0.6);
+  }
+  .term-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:11px 16px; background:var(--panel-2); border-bottom:1px solid var(--line);
+  }
+  .term-dots{ display:flex; gap:7px; }
+  .term-dots span{ width:10px; height:10px; border-radius:50%; background:#3A465E; }
+  .term-title{ font-family:var(--mono); font-size:0.75rem; color:var(--muted); }
+  .badge{
+    font-family:var(--mono); font-size:0.7rem; font-weight:600; letter-spacing:0.06em;
+    padding:3px 9px; border-radius:20px; display:inline-flex; align-items:center; gap:6px;
+  }
+  .badge.building{ color:var(--amber); background:rgba(245,166,35,0.12); }
+  .badge.live{ color:var(--green); background:rgba(47,191,143,0.14); }
+  .badge span.dot{ width:6px; height:6px; border-radius:50%; background:currentColor; }
+  .badge.building span.dot{ animation:pulse 1s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.25;} }
+  .term-body{ padding:22px 20px 26px; font-family:var(--mono); font-size:0.92rem; }
+  .term-line{
+    opacity:0; transform:translateY(6px);
+    transition:opacity 0.4s ease, transform 0.4s ease;
+    margin:0 0 10px; white-space:pre-wrap; word-break:break-word;
+  }
+  .term-line.show{ opacity:1; transform:translateY(0); }
+  .term-line .muted{ color:var(--muted); }
+  .term-line .ok{ color:var(--green); }
+  .term-line .warn{ color:var(--amber); }
+  .term-line .link{ color:var(--violet); }
+  .cursor{ display:inline-block; width:7px; height:15px; background:var(--paper); vertical-align:-2px; animation:blink 1s steps(1) infinite; }
+  @keyframes blink{ 50%{opacity:0;} }
+  @media (prefers-reduced-motion: reduce){
+    .term-line{ transition:none; opacity:1; transform:none; }
+    .cursor{ animation:none; }
+  }
+
+  /* ---------- sections ---------- */
+  section{ padding:64px 0; border-top:1px solid var(--line); }
+  .kicker{
+    font-family:var(--mono); font-size:0.78rem; color:var(--muted);
+    letter-spacing:0.1em; text-transform:uppercase; margin:0 0 10px;
+  }
+  h2{ font-family:var(--mono); font-size:clamp(1.5rem,3vw,2rem); margin:0 0 14px; letter-spacing:-0.01em; }
+  h3{ font-family:var(--mono); font-size:1.05rem; margin:0 0 10px; color:var(--paper); }
+  p{ margin:0 0 16px; }
+  .section-intro{ color:var(--muted); max-width:65ch; margin-bottom:36px; }
+
+  .reveal{ opacity:0; transform:translateY(14px); transition:opacity 0.5s ease, transform 0.5s ease; }
+  .reveal.visible{ opacity:1; transform:none; }
+  @media (prefers-reduced-motion: reduce){ .reveal{ opacity:1; transform:none; transition:none; } }
+
+  /* agenda */
+  .agenda{ list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+  .agenda li{
+    display:grid; grid-template-columns:44px 1fr auto; align-items:baseline; gap:16px;
+    padding:14px 0; border-bottom:1px solid var(--line);
+  }
+  .agenda .num{ font-family:var(--mono); color:var(--green); font-size:0.85rem; }
+  .agenda .time{ font-family:var(--mono); color:var(--muted); font-size:0.78rem; }
+
+  /* checklist grid */
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+  .card{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px 18px 16px;
+  }
+  .card h3{ display:flex; align-items:center; gap:9px; font-size:0.95rem; }
+  .card h3 .ico{ color:var(--green); font-size:1rem; }
+  .card p{ color:var(--muted); font-size:0.92rem; margin:0; }
+
+  .checklist{ list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+  .checklist li{ display:flex; align-items:flex-start; gap:12px; font-size:0.96rem; }
+  .checklist input[type="checkbox"]{
+    appearance:none; width:19px; height:19px; min-width:19px; margin-top:2px;
+    border:1.5px solid var(--muted); border-radius:5px; cursor:pointer; position:relative;
+    background:var(--panel);
+  }
+  .checklist input[type="checkbox"]:checked{ background:var(--green); border-color:var(--green); }
+  .checklist input[type="checkbox"]:checked::after{
+    content:''; position:absolute; left:5px; top:1px; width:5px; height:10px;
+    border:solid var(--ink); border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
+  .checklist label{ cursor:pointer; }
+
+  /* compare cards */
+  .compare{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:720px){ .compare{ grid-template-columns:1fr; } }
+  .plat{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:24px; }
+  .plat .tag{
+    font-family:var(--mono); font-size:0.72rem; letter-spacing:0.08em; text-transform:uppercase;
+    display:inline-block; padding:3px 10px; border-radius:20px; margin-bottom:14px;
+  }
+  .plat.gh .tag{ color:var(--violet); background:rgba(167,154,255,0.12); }
+  .plat.nf .tag{ color:var(--green); background:rgba(47,191,143,0.12); }
+  .plat table{ width:100%; border-collapse:collapse; margin-top:10px; }
+  .plat td{ padding:9px 0; border-top:1px solid var(--line); font-size:0.9rem; vertical-align:top; }
+  .plat td:first-child{ color:var(--muted); width:42%; padding-right:10px; }
+
+  /* steps */
+  .steps{ display:grid; gap:22px; counter-reset:step; }
+  .step{ display:grid; grid-template-columns:40px 1fr; gap:16px; }
+  .step .marker{
+    font-family:var(--mono); font-weight:600; color:var(--ink); background:var(--green);
+    width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:0.9rem;
+  }
+  .step .body h3{ margin-bottom:6px; }
+  .step .body p{ color:var(--muted); margin-bottom:10px; }
+
+  /* code blocks */
+  .codebox{ position:relative; margin:10px 0 4px; }
+  pre{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    padding:16px 18px; overflow-x:auto; margin:0; font-family:var(--mono); font-size:0.86rem;
+    color:var(--paper); line-height:1.65;
+  }
+  pre .c1{ color:var(--muted); }
+  .copy-btn{
+    position:absolute; top:9px; right:9px; font-family:var(--mono); font-size:0.7rem;
+    color:var(--muted); background:var(--panel); border:1px solid var(--line);
+    padding:5px 9px; border-radius:6px; cursor:pointer;
+  }
+  .copy-btn:hover{ color:var(--paper); }
+
+  /* tabs (netlify methods) */
+  .tabs{ display:flex; gap:8px; margin-bottom:20px; }
+  .tab-btn{
+    font-family:var(--mono); font-size:0.82rem; color:var(--muted); background:var(--panel);
+    border:1px solid var(--line); padding:9px 16px; border-radius:8px; cursor:pointer;
+  }
+  .tab-btn[aria-selected="true"]{ color:var(--ink); background:var(--green); border-color:var(--green); }
+  .tab-panel{ display:none; }
+  .tab-panel.active{ display:block; }
+
+  /* callouts */
+  .callout{ border-left:3px solid var(--amber); background:rgba(245,166,35,0.06); padding:14px 18px; border-radius:0 8px 8px 0; margin:18px 0; }
+  .callout p{ margin:0; font-size:0.92rem; color:var(--paper); }
+  .callout .lbl{ font-family:var(--mono); font-size:0.72rem; color:var(--amber); letter-spacing:0.08em; text-transform:uppercase; display:block; margin-bottom:6px; }
+
+  .err-list{ list-style:none; margin:0; padding:0; display:grid; gap:16px; }
+  .err-list li{ padding:16px 18px; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  .err-list .sym{ font-family:var(--mono); font-size:0.85rem; color:var(--red); margin-bottom:6px; display:block; }
+  .err-list .fix{ color:var(--muted); font-size:0.92rem; margin:0; }
+
+  /* exercise */
+  .exercise{
+    background:linear-gradient(160deg, var(--panel), var(--panel-2));
+    border:1px solid var(--line); border-radius:14px; padding:32px;
+  }
+
+  /* footer / resources */
+  footer{ padding:48px 0 72px; border-top:1px solid var(--line); }
+  .res-list{ list-style:none; margin:0 0 28px; padding:0; display:grid; gap:8px; font-size:0.94rem; }
+  .res-list a{ text-decoration:none; }
+  .res-list a:hover{ text-decoration:underline; }
+  .note{
+    font-size:0.86rem; color:var(--muted); border-top:1px solid var(--line); padding-top:20px;
+  }
+  .note strong{ color:var(--paper); }
+
+  code.inline{ font-family:var(--mono); font-size:0.9em; background:var(--panel-2); padding:1px 6px; border-radius:4px; }
+
+  @media (max-width:640px){
+    .hero{ padding:48px 0 40px; }
+    section{ padding:44px 0; }
+    .agenda li{ grid-template-columns:32px 1fr; }
+    .agenda .time{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="toc" aria-label="Índice de la clase">
+  <div class="toc-inner">
+    <a href="#agenda">Agenda</a>
+    <a href="#recap">Recap</a>
+    <a href="#checklist">Checklist</a>
+    <a href="#comparativa">Comparativa</a>
+    <a href="#github-pages">GitHub Pages</a>
+    <a href="#netlify">Netlify</a>
+    <a href="#post-deploy">Post-deploy</a>
+    <a href="#errores">Errores comunes</a>
+    <a href="#ejercicio">Ejercicio</a>
+    <a href="#recursos">Recursos</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Clase final — integración y deploy</p>
+    <h1>Tu sitio, <span class="dim">en producción.</span></h1>
+    <p class="lede">Hoy unimos todo lo que construimos — HTML semántico, CSS responsivo, JS de interactividad — y lo convertimos en una URL real, viva en internet, en menos de 10 minutos.</p>
+
+    <div class="term" role="img" aria-label="Simulación de una terminal desplegando un sitio: git push, construcción, optimización y publicación exitosa">
+      <div class="term-bar">
+        <div class="term-dots"><span></span><span></span><span></span></div>
+        <div class="term-title">deploy — bash</div>
+        <span class="badge building"><span class="dot"></span>BUILDING</span>
+        <span class="badge live" hidden><span class="dot"></span>LIVE</span>
+      </div>
+      <div class="term-body">
+        <p class="term-line"><span class="muted">$</span> git push origin main</p>
+        <p class="term-line"><span class="muted">→</span> 14 archivos subidos (html, css, js, img/)</p>
+        <p class="term-line warn">⏳ construyendo sitio…</p>
+        <p class="term-line ok">✓ assets optimizados</p>
+        <p class="term-line ok">✓ deploy completado</p>
+        <p class="term-line"><span class="muted">●</span> listo → <span class="link">https://tu-sitio.netlify.app</span><span class="cursor"></span></p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="agenda">
+  <div class="wrap">
+    <p class="kicker">En esta clase</p>
+    <h2>Agenda</h2>
+    <ul class="agenda">
+      <li><span class="num">01</span><span>Repaso: qué compone un sitio estático completo</span><span class="time">5 min</span></li>
+      <li><span class="num">02</span><span>Checklist antes de publicar</span><span class="time">5 min</span></li>
+      <li><span class="num">03</span><span>GitHub Pages vs. Netlify: cuándo usar cada uno</span><span class="time">5 min</span></li>
+      <li><span class="num">04</span><span>Deploy paso a paso en GitHub Pages</span><span class="time">10 min</span></li>
+      <li><span class="num">05</span><span>Deploy paso a paso en Netlify</span><span class="time">10 min</span></li>
+      <li><span class="num">06</span><span>Qué pasa después de publicar</span><span class="time">5 min</span></li>
+      <li><span class="num">07</span><span>Errores típicos y cómo resolverlos</span><span class="time">5 min</span></li>
+      <li><span class="num">08</span><span>Ejercicio en vivo: publican su propio proyecto</span><span class="time">15 min</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="recap">
+  <div class="wrap">
+    <p class="kicker reveal">Repaso</p>
+    <h2 class="reveal">¿Qué es un sitio estático "completo"?</h2>
+    <p class="section-intro reveal">Antes de publicar, un buen sitio estático ya integró estas cuatro capas. Si en tu proyecto falta alguna, es el momento de completarla.</p>
+    <div class="grid">
+      <div class="card reveal">
+        <h3><span class="ico">▸</span> HTML semántico</h3>
+        <p>Etiquetas con significado (<code class="inline">header</code>, <code class="inline">main</code>, <code class="inline">nav</code>, <code class="inline">footer</code>), un solo <code class="inline">&lt;h1&gt;</code> y texto alternativo en las imágenes.</p>
+      </div>
+      <div class="card reveal">
+        <h3><span class="ico">▸</span> CSS responsivo</h3>
+        <p>El diseño se adapta a celular, tablet y escritorio. Sin scroll horizontal ni texto cortado en pantallas chicas.</p>
+      </div>
+      <div class="card reveal">
+        <h3><span class="ico">▸</span> JS de interactividad</h3>
+        <p>Comportamiento del lado del cliente: menú, formulario, validaciones, animaciones — sin depender de un servidor.</p>
+      </div>
+      <div class="card reveal">
+        <h3><span class="ico">▸</span> Estructura de archivos</h3>
+        <p><code class="inline">index.html</code> en la raíz, rutas relativas correctas y carpetas ordenadas (<code class="inline">css/</code>, <code class="inline">js/</code>, <code class="inline">img/</code>).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="checklist">
+  <div class="wrap">
+    <p class="kicker reveal">Antes de publicar</p>
+    <h2 class="reveal">Checklist pre-deploy</h2>
+    <p class="section-intro reveal">Márquenla junto con su proyecto abierto al lado. Todo esto se revisa en 3 minutos y evita el 90% de los problemas de deploy.</p>
+    <ul class="checklist reveal">
+      <li><input type="checkbox" id="c1"><label for="c1">El archivo principal se llama exactamente <code class="inline">index.html</code> y está en la raíz del proyecto.</label></li>
+      <li><input type="checkbox" id="c2"><label for="c2">Todas las rutas a CSS, JS e imágenes son <strong>relativas</strong> (<code class="inline">css/estilo.css</code>), no absolutas de tu computadora (<code class="inline">C:\...</code>).</label></li>
+      <li><input type="checkbox" id="c3"><label for="c3">Los nombres de archivos e imágenes están en minúsculas y sin espacios ni tildes.</label></li>
+      <li><input type="checkbox" id="c4"><label for="c4">Abriste la consola del navegador (F12) y no hay errores en rojo.</label></li>
+      <li><input type="checkbox" id="c5"><label for="c5">Probaste el sitio achicando la ventana o con las herramientas de dispositivo móvil.</label></li>
+      <li><input type="checkbox" id="c6"><label for="c6">Existe un archivo <code class="inline">.gitignore</code> si usás dependencias (por ejemplo, <code class="inline">node_modules/</code>).</label></li>
+      <li><input type="checkbox" id="c7"><label for="c7">El proyecto ya está en un repositorio de Git, con al menos un commit.</label></li>
+    </ul>
+  </div>
+</section>
+
+<section id="comparativa">
+  <div class="wrap">
+    <p class="kicker reveal">Dos caminos, mismo destino</p>
+    <h2 class="reveal">GitHub Pages o Netlify</h2>
+    <p class="section-intro reveal">Ambos son gratuitos para proyectos personales y sirven perfectamente un sitio estático. La diferencia está en el flujo de trabajo y en cuánto crecen con vos.</p>
+    <div class="compare reveal">
+      <div class="plat gh">
+        <span class="tag">GitHub Pages</span>
+        <p>Ideal si el proyecto ya vive en GitHub y quieren la publicación más directa, sin salir de la plataforma.</p>
+        <table>
+          <tr><td>Origen</td><td>Un repositorio de GitHub</td></tr>
+          <tr><td>Configuración</td><td>Un toggle en <em>Settings → Pages</em></td></tr>
+          <tr><td>Dominio incluido</td><td><code class="inline">usuario.github.io</code></td></tr>
+          <tr><td>Deploy continuo</td><td>Sí, con cada <code class="inline">push</code> a la rama configurada</td></tr>
+          <tr><td>Funciones extra</td><td>Ninguna (solo archivos estáticos)</td></tr>
+        </table>
+      </div>
+      <div class="plat nf">
+        <span class="tag">Netlify</span>
+        <p>Ideal si quieren más control del proceso de build, formularios, redirecciones o simplemente arrastrar una carpeta.</p>
+        <table>
+          <tr><td>Origen</td><td>Una carpeta local o un repositorio</td></tr>
+          <tr><td>Configuración</td><td>Arrastrar y soltar, o conectar el repo</td></tr>
+          <tr><td>Dominio incluido</td><td><code class="inline">nombre-random.netlify.app</code></td></tr>
+          <tr><td>Deploy continuo</td><td>Sí, con vista previa por cada rama/PR</td></tr>
+          <tr><td>Funciones extra</td><td>Formularios, redirects, funciones serverless</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="callout reveal">
+      <span class="lbl">Nota de vigencia</span>
+      <p>Los límites del plan gratuito (ancho de banda, minutos de build, etc.) cambian con el tiempo en ambas plataformas. Antes de la clase, confirmen las cifras vigentes en <code class="inline">docs.github.com/pages</code> y <code class="inline">docs.netlify.com</code> — lo de arriba es el flujo de trabajo, que es estable; los números finos no lo son.</p>
+    </div>
+  </div>
+</section>
+
+<section id="github-pages">
+  <div class="wrap">
+    <p class="kicker reveal">Paso a paso · Opción A</p>
+    <h2 class="reveal">Deploy en GitHub Pages</h2>
+    <p class="section-intro reveal">Cuatro pasos, todo dentro de GitHub.</p>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="marker">1</div>
+        <div class="body">
+          <h3>Subí el proyecto a un repositorio</h3>
+          <p>Si todavía no está en Git, iniciá el repositorio y hacé el primer commit.</p>
+          <div class="codebox">
+            <button class="copy-btn" type="button">Copiar</button>
+<pre><code>git init
+git add .
+git commit -m "Primer commit: sitio estático"
+git branch -M main
+git remote add origin https://github.com/usuario/nombre-repo.git
+git push -u origin main</code></pre>
+          </div>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="marker">2</div>
+        <div class="body">
+          <h3>Activá GitHub Pages</h3>
+          <p>En el repositorio: <em>Settings → Pages → Build and deployment</em>. En "Source" elegí <strong>Deploy from a branch</strong>, rama <code class="inline">main</code>, carpeta <code class="inline">/ (root)</code>, y guardá.</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="marker">3</div>
+        <div class="body">
+          <h3>Esperá el build y verificá la URL</h3>
+          <p>GitHub tarda entre 30 segundos y 2 minutos. El sitio queda publicado en:</p>
+          <div class="codebox">
+            <button class="copy-btn" type="button">Copiar</button>
+<pre><code>https://usuario.github.io/nombre-repo/</code></pre>
+          </div>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="marker">4</div>
+        <div class="body">
+          <h3>(Opcional) Dominio propio</h3>
+          <p>Agreguen un archivo <code class="inline">CNAME</code> en la raíz con su dominio, y configuren en su proveedor de DNS un registro <code class="inline">CNAME</code> apuntando a <code class="inline">usuario.github.io</code>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="netlify">
+  <div class="wrap">
+    <p class="kicker reveal">Paso a paso · Opción B</p>
+    <h2 class="reveal">Deploy en Netlify</h2>
+    <p class="section-intro reveal">Elijan el método según si quieren la forma más rápida o la más profesional.</p>
+
+    <div class="tabs" role="tablist" aria-label="Métodos de deploy en Netlify">
+      <button class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-drop" id="tab-drop">Arrastrar y soltar</button>
+      <button class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-git" id="tab-git">Conectando GitHub</button>
+    </div>
+
+    <div class="tab-panel active" id="panel-drop" role="tabpanel" aria-labelledby="tab-drop">
+      <div class="steps">
+        <div class="step reveal">
+          <div class="marker">1</div>
+          <div class="body">
+            <h3>Entren a Netlify Drop</h3>
+            <p>Sin crear cuenta todavía: vayan a la página de deploy manual de Netlify.</p>
+          </div>
+        </div>
+        <div class="step reveal">
+          <div class="marker">2</div>
+          <div class="body">
+            <h3>Arrastren la carpeta del proyecto</h3>
+            <p>La carpeta completa (la que contiene <code class="inline">index.html</code>), directo desde el explorador de archivos.</p>
+          </div>
+        </div>
+        <div class="step reveal">
+          <div class="marker">3</div>
+          <div class="body">
+            <h3>Listo: URL en segundos</h3>
+            <p>Netlify genera una URL tipo <code class="inline">nombre-random.netlify.app</code>. Pueden crear una cuenta después para conservar el sitio y cambiarle el nombre.</p>
+          </div>
+        </div>
+      </div>
+      <div class="callout">
+        <span class="lbl">Cuándo usarlo</span>
+        <p>Perfecto para una demo rápida o el primer deploy de la clase. No queda conectado a Git, así que actualizar el sitio significa volver a arrastrar la carpeta.</p>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="panel-git" role="tabpanel" aria-labelledby="tab-git">
+      <div class="steps">
+        <div class="step reveal">
+          <div class="marker">1</div>
+          <div class="body">
+            <h3>Importen el repositorio</h3>
+            <p>Desde el panel de Netlify: <em>Add new site → Import an existing project</em>, y elijan GitHub para autorizar el acceso al repo.</p>
+          </div>
+        </div>
+        <div class="step reveal">
+          <div class="marker">2</div>
+          <div class="body">
+            <h3>Configuren el build</h3>
+            <p>Para un sitio 100% estático (sin framework), dejen el comando de build vacío y el directorio de publicación como la raíz:</p>
+            <div class="codebox">
+              <button class="copy-btn" type="button">Copiar</button>
+<pre><code class="c1">Build command:</code> <code>(vacío)</code>
+<code class="c1">Publish directory:</code> <code>.</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="step reveal">
+          <div class="marker">3</div>
+          <div class="body">
+            <h3>Deploy y, de ahí en más, automático</h3>
+            <p>Cada <code class="inline">git push</code> a la rama configurada dispara un nuevo deploy solo.</p>
+          </div>
+        </div>
+        <div class="step reveal">
+          <div class="marker">4</div>
+          <div class="body">
+            <h3>Alternativa: Netlify CLI</h3>
+            <p>Para quienes prefieren la terminal:</p>
+            <div class="codebox">
+              <button class="copy-btn" type="button">Copiar</button>
+<pre><code>npm install -g netlify-cli
+netlify login
+netlify init
+netlify deploy        <span class="c1"># vista previa</span>
+netlify deploy --prod <span class="c1"># producción</span></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="callout">
+        <span class="lbl">Cuándo usarlo</span>
+        <p>El camino recomendado para un proyecto que van a seguir actualizando: cada cambio en GitHub se refleja solo, sin volver a subir nada a mano.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="post-deploy">
+  <div class="wrap">
+    <p class="kicker reveal">Ya está publicado, ¿y ahora?</p>
+    <h2 class="reveal">Después del deploy</h2>
+    <div class="grid reveal">
+      <div class="card">
+        <h3><span class="ico">▸</span> HTTPS automático</h3>
+        <p>Ambas plataformas emiten certificado SSL sin configuración extra. La URL siempre empieza con <code class="inline">https://</code>.</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">▸</span> Deploy continuo</h3>
+        <p>Cada <code class="inline">push</code> a la rama conectada vuelve a publicar el sitio automáticamente — no hay que repetir los pasos manuales.</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">▸</span> Vistas previas (Netlify)</h3>
+        <p>Cada Pull Request genera una URL de prueba propia, separada de la versión en producción.</p>
+      </div>
+      <div class="card">
+        <h3><span class="ico">▸</span> Dominio propio</h3>
+        <p>En ambas se puede conectar un dominio comprado aparte, configurando los registros DNS que indique cada plataforma.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="errores">
+  <div class="wrap">
+    <p class="kicker reveal">Antes de que pregunten</p>
+    <h2 class="reveal">Errores comunes</h2>
+    <ul class="err-list reveal">
+      <li>
+        <span class="sym">Página en blanco o 404 en GitHub Pages</span>
+        <p class="fix">La causa más frecuente: rutas absolutas (<code class="inline">/css/estilo.css</code>) que no consideran que el sitio vive en una subcarpeta (<code class="inline">/nombre-repo/</code>). Solución: usar rutas relativas.</p>
+      </li>
+      <li>
+        <span class="sym">Una imagen no carga solo en producción</span>
+        <p class="fix">El servidor distingue mayúsculas de minúsculas y su computadora quizás no. <code class="inline">Foto.PNG</code> ≠ <code class="inline">foto.png</code>. Revisen que el nombre en el código coincida exacto con el archivo.</p>
+      </li>
+      <li>
+        <span class="sym">El sitio sigue mostrando la versión vieja</span>
+        <p class="fix">Suele ser caché del navegador. Prueben recarga forzada (<code class="inline">Ctrl/Cmd + Shift + R</code>) antes de sospechar del deploy.</p>
+      </li>
+      <li>
+        <span class="sym">"404" al recargar una URL interna</span>
+        <p class="fix">Si el sitio maneja rutas por JavaScript, necesitan una página <code class="inline">404.html</code> personalizada (GitHub Pages) o una regla de redirección (Netlify) que redirija al <code class="inline">index.html</code>.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="ejercicio">
+  <div class="wrap">
+    <p class="kicker reveal">Manos a la obra</p>
+    <h2 class="reveal">Ejercicio de clase</h2>
+    <div class="exercise reveal">
+      <p>Publiquen su propio proyecto ahora mismo, por el camino que prefieran, y compartan la URL en el canal de la clase.</p>
+      <ul class="checklist" style="margin-top:18px;">
+        <li><input type="checkbox" id="e1"><label for="e1">Completaron el checklist pre-deploy de la sección anterior.</label></li>
+        <li><input type="checkbox" id="e2"><label for="e2">Publicaron el sitio en GitHub Pages <strong>o</strong> en Netlify.</label></li>
+        <li><input type="checkbox" id="e3"><label for="e3">Abrieron la URL publicada en el celular, no solo en la computadora.</label></li>
+        <li><input type="checkbox" id="e4"><label for="e4">Compartieron el link para que un compañero lo revise.</label></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer id="recursos">
+  <div class="wrap">
+    <p class="kicker">Para seguir después de clase</p>
+    <h2>Recursos</h2>
+    <ul class="res-list">
+      <li>→ <a href="https://docs.github.com/pages" target="_blank" rel="noopener">docs.github.com/pages</a> — documentación oficial de GitHub Pages</li>
+      <li>→ <a href="https://docs.netlify.com" target="_blank" rel="noopener">docs.netlify.com</a> — documentación oficial de Netlify</li>
+      <li>→ <a href="https://app.netlify.com/drop" target="_blank" rel="noopener">app.netlify.com/drop</a> — deploy manual arrastrando la carpeta</li>
+    </ul>
+    <p class="note">
+      <strong>Nota de transparencia:</strong> el flujo descrito (repositorio → build → publicación) refleja cómo funcionan ambas plataformas de forma estable. Nombres exactos de botones, límites del plan gratuito y detalles de interfaz pueden variar levemente con actualizaciones posteriores a la elaboración de este material — verifiquen contra la documentación oficial enlazada arriba antes de dar la clase.
+    </p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Hero terminal sequence
+  var lines = document.querySelectorAll('.term-line');
+  var badgeBuilding = document.querySelector('.badge.building');
+  var badgeLive = document.querySelector('.badge.live');
+
+  if (reduceMotion) {
+    lines.forEach(function(l){ l.classList.add('show'); });
+    badgeBuilding.hidden = true;
+    badgeLive.hidden = false;
+  } else {
+    lines.forEach(function(l, i){
+      setTimeout(function(){ l.classList.add('show'); }, 300 + i * 700);
+    });
+    setTimeout(function(){
+      badgeBuilding.hidden = true;
+      badgeLive.hidden = false;
+    }, 300 + (lines.length - 1) * 700 + 500);
+  }
+
+  // Reveal on scroll
+  var revealEls = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    var ro = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          ro.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -60px 0px' });
+    revealEls.forEach(function(el){ ro.observe(el); });
+  } else {
+    revealEls.forEach(function(el){ el.classList.add('visible'); });
+  }
+
+  // Scrollspy nav
+  var sections = document.querySelectorAll('section[id], footer[id]');
+  var navLinks = document.querySelectorAll('.toc a');
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        var id = entry.target.getAttribute('id');
+        var link = document.querySelector('.toc a[href="#' + id + '"]');
+        if (entry.isIntersecting && link) {
+          navLinks.forEach(function(l){ l.classList.remove('active'); });
+          link.classList.add('active');
+        }
+      });
+    }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+    sections.forEach(function(s){ spy.observe(s); });
+  }
+
+  // Tabs (Netlify methods)
+  var tabBtns = document.querySelectorAll('.tab-btn');
+  tabBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      tabBtns.forEach(function(b){ b.setAttribute('aria-selected', 'false'); });
+      document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
+      btn.setAttribute('aria-selected', 'true');
+      document.getElementById(btn.getAttribute('aria-controls')).classList.add('active');
+    });
+  });
+
+  // Copy buttons
+  document.querySelectorAll('.copy-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var pre = btn.parentElement.querySelector('pre');
+      var text = pre.innerText;
+      var reset = function(label, delay){ setTimeout(function(){ btn.textContent = label; }, delay); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function(){
+          btn.textContent = '¡Copiado!';
+          reset('Copiar', 1500);
+        }).catch(function(){
+          btn.textContent = 'No se pudo copiar';
+          reset('Copiar', 1500);
+        });
+      } else {
+        btn.textContent = 'Seleccioná el texto';
+        reset('Copiar', 1500);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
